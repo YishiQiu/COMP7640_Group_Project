@@ -1,0 +1,39 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: comp7640_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-comp7640_root_password}
+    ports:
+      - "${DB_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./groupX_insert_sql.txt:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-p${DB_PASSWORD:-comp7640_root_password}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: root
+      DB_PASSWORD: ${DB_PASSWORD:-comp7640_root_password}
+      DB_NAME: ${DB_NAME:-comp7640_marketplace}
+      DB_CHARSET: ${DB_CHARSET:-utf8mb4}
+    stdin_open: true
+    tty: true
+    volumes:
+      - .:/app
+
+volumes:
+  mysql_data:

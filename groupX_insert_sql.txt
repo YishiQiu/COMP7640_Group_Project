@@ -1,0 +1,199 @@
+-- COMP7640 Group Project
+-- Template SQL for table creation, constraints, and sample data
+-- Replace groupX with your real group number before submission.
+
+DROP DATABASE IF EXISTS comp7640_marketplace;
+CREATE DATABASE comp7640_marketplace;
+USE comp7640_marketplace;
+
+-- =========================================================
+-- TABLE 1: vendors
+-- Suggested owner: Member A
+-- Fill or refine vendor-specific sample data below.
+-- =========================================================
+CREATE TABLE vendors (
+    vendor_id INT AUTO_INCREMENT PRIMARY KEY,
+    business_name VARCHAR(120) NOT NULL UNIQUE,
+    average_rating DECIMAL(3,2) NOT NULL DEFAULT 0.00 CHECK (average_rating BETWEEN 0.00 AND 5.00),
+    geographical_presence VARCHAR(255) NOT NULL,
+    contact_email VARCHAR(120),
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- =========================================================
+-- TABLE 2: customers
+-- Suggested owner: Member B
+-- Fill or refine customer-specific sample data below.
+-- =========================================================
+CREATE TABLE customers (
+    customer_id INT AUTO_INCREMENT PRIMARY KEY,
+    customer_name VARCHAR(120) NOT NULL,
+    contact_number VARCHAR(30) NOT NULL UNIQUE,
+    shipping_address VARCHAR(255) NOT NULL,
+    email VARCHAR(120),
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- =========================================================
+-- TABLE 3: products
+-- Suggested owner: Member C
+-- Each product belongs to one vendor and supports up to 3 tags.
+-- =========================================================
+CREATE TABLE products (
+    product_id INT AUTO_INCREMENT PRIMARY KEY,
+    vendor_id INT NOT NULL,
+    product_name VARCHAR(150) NOT NULL,
+    listed_price DECIMAL(10,2) NOT NULL CHECK (listed_price >= 0),
+    stock_quantity INT NOT NULL DEFAULT 0 CHECK (stock_quantity >= 0),
+    tag1 VARCHAR(50),
+    tag2 VARCHAR(50),
+    tag3 VARCHAR(50),
+    description VARCHAR(255),
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_products_vendor
+        FOREIGN KEY (vendor_id) REFERENCES vendors(vendor_id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT
+);
+
+-- =========================================================
+-- TABLE 4: orders
+-- Suggested owner: Member D
+-- One order belongs to one customer, but can contain products
+-- from multiple vendors through order_items and transactions.
+-- =========================================================
+CREATE TABLE orders (
+    order_id INT AUTO_INCREMENT PRIMARY KEY,
+    customer_id INT NOT NULL,
+    order_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    total_price DECIMAL(10,2) NOT NULL DEFAULT 0.00 CHECK (total_price >= 0),
+    status ENUM('PENDING', 'PAID', 'PROCESSING', 'SHIPPED', 'CANCELLED', 'COMPLETED')
+        NOT NULL DEFAULT 'PENDING',
+    remarks VARCHAR(255),
+    CONSTRAINT fk_orders_customer
+        FOREIGN KEY (customer_id) REFERENCES customers(customer_id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT
+);
+
+-- =========================================================
+-- TABLE 5: order_items
+-- Suggested owner: Member D
+-- This table records which customer purchases which product
+-- through the customer's order.
+-- =========================================================
+CREATE TABLE order_items (
+    order_item_id INT AUTO_INCREMENT PRIMARY KEY,
+    order_id INT NOT NULL,
+    product_id INT NOT NULL,
+    quantity INT NOT NULL CHECK (quantity > 0),
+    unit_price DECIMAL(10,2) NOT NULL CHECK (unit_price >= 0),
+    line_total DECIMAL(10,2) NOT NULL CHECK (line_total >= 0),
+    CONSTRAINT uq_order_product UNIQUE (order_id, product_id),
+    CONSTRAINT fk_order_items_order
+        FOREIGN KEY (order_id) REFERENCES orders(order_id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+    CONSTRAINT fk_order_items_product
+        FOREIGN KEY (product_id) REFERENCES products(product_id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT
+);
+
+-- =========================================================
+-- TABLE 6: transactions
+-- Suggested owner: Member E
+-- One order may generate multiple transactions because a single
+-- order can involve multiple vendors.
+-- =========================================================
+CREATE TABLE transactions (
+    transaction_id INT AUTO_INCREMENT PRIMARY KEY,
+    order_id INT NOT NULL,
+    customer_id INT NOT NULL,
+    vendor_id INT NOT NULL,
+    amount DECIMAL(10,2) NOT NULL CHECK (amount >= 0),
+    payment_method VARCHAR(50) NOT NULL DEFAULT 'CARD',
+    transaction_status ENUM('PENDING', 'SUCCESS', 'FAILED', 'REFUNDED')
+        NOT NULL DEFAULT 'PENDING',
+    transaction_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    notes VARCHAR(255),
+    CONSTRAINT fk_transactions_order
+        FOREIGN KEY (order_id) REFERENCES orders(order_id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+    CONSTRAINT fk_transactions_customer
+        FOREIGN KEY (customer_id) REFERENCES customers(customer_id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+    CONSTRAINT fk_transactions_vendor
+        FOREIGN KEY (vendor_id) REFERENCES vendors(vendor_id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT
+);
+
+-- =========================================================
+-- Sample data
+-- Keep these records simple so every teammate can add more later.
+-- =========================================================
+
+INSERT INTO vendors (business_name, average_rating, geographical_presence, contact_email) VALUES
+('Alpha Tech', 4.60, 'Hong Kong', 'alpha@example.com'),
+('Green Kitchen', 4.20, 'Shenzhen', 'green@example.com'),
+('Urban Gadgets', 4.75, 'Guangzhou', 'urban@example.com'),
+('Fresh Pantry', 4.35, 'Macau', 'fresh@example.com');
+
+INSERT INTO customers (customer_name, contact_number, shipping_address, email) VALUES
+('Alice Chan', '90000001', 'Kowloon Tong, Hong Kong', 'alice@example.com'),
+('Brian Lee', '90000002', 'Sha Tin, Hong Kong', 'brian@example.com'),
+('Alan Chan', '85285963852', 'Kowloon Tong, Hong Kong', 'alan@example.com'),
+('Bob Lee', '85286763741', 'Sha Tin, Hong Kong', 'bob@example.com'),
+('Cindy Huang', '85285684268', 'Tsuen Wan, Hong Kong', 'cindy@example.com'),
+('David Tao', '85282526941', 'Wong Tai Sin, Hong Kong', 'david@example.com');
+
+INSERT INTO products (vendor_id, product_name, listed_price, stock_quantity, tag1, tag2, tag3, description) VALUES
+(1, 'Wireless Mouse', 99.00, 29, 'electronics', 'office', 'mouse', 'Entry-level wireless mouse'),
+(1, 'Mechanical Keyboard', 399.00, 13, 'electronics', 'keyboard', 'gaming', 'RGB keyboard'),
+(2, 'Organic Olive Oil', 120.00, 19, 'food', 'organic', 'kitchen', 'Imported olive oil'),
+(1, '4K Webcam', 580.00, 25, 'electronics', 'streaming', 'office', 'High-definition webcam for video conferencing'),
+(1, 'USB-C Hub', 250.00, 49, 'electronics', 'accessory', 'adapter', '7-in-1 USB-C hub for laptops'),
+(2, 'Organic Coffee Beans', 88.00, 39, 'food', 'beverage', 'organic', 'Fair-trade coffee beans from Brazil'),
+(2, 'Glass Food Container', 65.00, 100, 'kitchen', 'storage', 'eco-friendly', 'Airtight glass container, BPA-free'),
+(3, 'Smart Doorbell', 699.00, 12, 'electronics', 'security', 'home', 'Wireless smart doorbell with camera'),
+(4, 'Natural Honey', 78.00, 60, 'food', 'healthy', 'breakfast', 'Raw natural honey in glass jar');
+
+INSERT INTO orders (customer_id, order_date, total_price, status, remarks) VALUES
+(1, NOW(), 498.00, 'PAID', 'Initial sample order'),
+(2, NOW(), 120.00, 'PENDING', 'Awaiting payment'),
+(1, NOW(), 399.00, 'SHIPPED', 'Test shipped order with keyboard'),
+(2, NOW(), 176.00, 'CANCELLED', 'Cancelled order sample'),
+(3, NOW(), 338.00, 'PAID', 'Cross-vendor sample order');
+
+INSERT INTO order_items (order_id, product_id, quantity, unit_price, line_total) VALUES
+(1, 1, 1, 99.00, 99.00),
+(1, 2, 1, 399.00, 399.00),
+(2, 3, 1, 120.00, 120.00),
+(3, 2, 1, 399.00, 399.00),
+(4, 6, 2, 88.00, 176.00),
+(5, 5, 1, 250.00, 250.00),
+(5, 6, 1, 88.00, 88.00);
+
+INSERT INTO transactions (order_id, customer_id, vendor_id, amount, payment_method, transaction_status, notes) VALUES
+(1, 1, 1, 498.00, 'CARD', 'SUCCESS', 'Combined payment to vendor 1'),
+(2, 2, 2, 120.00, 'CARD', 'PENDING', 'Waiting for payment confirmation'),
+(3, 1, 1, 399.00, 'CARD', 'SUCCESS', 'Shipped order paid successfully'),
+(4, 2, 2, 176.00, 'WECHAT', 'REFUNDED', 'Cancelled order refunded'),
+(5, 3, 1, 250.00, 'CARD', 'SUCCESS', 'Cross-vendor order payment for vendor 1'),
+(5, 3, 2, 88.00, 'ALIPAY', 'SUCCESS', 'Cross-vendor order payment for vendor 2');
+
+-- =========================================================
+-- Teammate extension area
+-- Add more INSERT statements below when each member finishes
+-- their own table or test case preparation.
+-- =========================================================
+
+-- Member A: Added 2 more vendors.
+-- Member B: Added 4 more customers.
+-- Member C: Added 6 more products with meaningful tags.
+-- Member D: Added more orders and order_items, including a cancelled order.
+-- Member E: Added cross-vendor transaction examples and refund cases.
